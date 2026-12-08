@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Users, QrCode, Download, StopCircle, Plus, ShieldCheck } from "lucide-react";
 
 type ClassRow = { id:string; class_name:string };
-type Member = { id:string; user_id:string; role:string; membership_status:string; profiles?:{full_name:string|null;email:string|null} };
+type Member = { id:string; class_id:string; user_id:string; role:string; membership_status:string; profile?:{full_name:string|null;email:string|null} };
 type Session = { id:string; title:string; starts_at:string; ends_at:string; status:string; class_id:string };
 
 export default function AdminPanel() {
@@ -33,7 +33,7 @@ export default function AdminPanel() {
     setLoading(false);
   }
   useEffect(()=>{ void load(); },[]);
-  const selectedMembers=members.filter(m=>!classId || true); // membership rows are scoped by RLS; class association is added in the detailed view.
+  const selectedMembers=members.filter(m=>m.class_id===classId);
   async function createSession() {
     if(!classId) return setNotice("Pilih kelas terlebih dahulu.");
     const {data,error}=await supabase.rpc("create_attendance_session",{target_class:classId,session_title:title,duration_minutes:duration});
@@ -75,7 +75,7 @@ export default function AdminPanel() {
     </section>
     <section className="glass content-card">
       <div className="admin-heading"><Users/><div><h2>Verifikasi Anggota</h2><p className="muted">Terima atau tolak permintaan bergabung.</p></div></div>
-      {members.filter(m=>m.membership_status==="pending").length===0 ? <p className="empty-state">Tidak ada permintaan verifikasi.</p> : members.filter(m=>m.membership_status==="pending").map(m=><div className="member-row" key={m.id}><div><strong>{m.profiles?.full_name||m.profiles?.email||m.user_id.slice(0,8)}</strong><small>{m.profiles?.email||m.role}</small></div><div className="row-actions"><button className="mini-action" onClick={()=>updateMember(m.id,"active")}>Terima</button><button className="mini-action danger" onClick={()=>updateMember(m.id,"rejected")}>Tolak</button></div></div>)}
+      {selectedMembers.filter(m=>m.membership_status==="pending").length===0 ? <p className="empty-state">Tidak ada permintaan verifikasi.</p> : selectedMembers.filter(m=>m.membership_status==="pending").map(m=><div className="member-row" key={m.id}><div><strong>{m.profile?.full_name||m.profile?.email||m.user_id.slice(0,8)}</strong><small>{m.profile?.email||m.role}</small></div><div className="row-actions"><button className="mini-action" onClick={()=>updateMember(m.id,"active")}>Terima</button><button className="mini-action danger" onClick={()=>updateMember(m.id,"rejected")}>Tolak</button></div></div>)}
     </section>
     <section className="glass content-card">
       <div className="admin-heading"><QrCode/><div><h2>Sesi Absensi</h2><p className="muted">Pantau dan akhiri sesi yang aktif.</p></div></div>
