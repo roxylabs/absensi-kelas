@@ -73,7 +73,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
     {tab==="admin"&&canAdmin&&<AdminPanel/>}
 
     <nav className="bottom-nav glass" aria-label="Navigasi utama">
-      {visibleTabs.map(({id,label,href,icon:Icon})=><Link key={id} className={"nav-item "+(tab===id?"active":"")} href={href} aria-current={tab===id?"page":undefined}><Icon size={20} strokeWidth={1.9}/><span className="nav-label">{label}</span></Link>)}
+      {visibleTabs.map(({id,label,href,icon:Icon})=><Link key={id} prefetch={true} scroll={false} className={"nav-item "+(tab===id?"active":"")} href={href} aria-current={tab===id?"page":undefined}><Icon size={20} strokeWidth={1.9}/><span className="nav-label">{label}</span></Link>)}
     </nav>
   </main>;
 }
