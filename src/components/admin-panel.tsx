@@ -24,7 +24,6 @@ export default function AdminPanel() {
   const classMenuRef=useRef<HTMLDivElement>(null);
 
   async function load() {
-    setLoading(true);
     const [{data:c,error:classError},{data:m,error:memberError},{data:s,error:sessionError}] = await Promise.all([
       supabase.from("classes").select("id,class_name").eq("is_active",true).order("class_name"),
       supabase.from("class_members").select("id,class_id,user_id,role,membership_status").order("joined_at",{ascending:false}),
