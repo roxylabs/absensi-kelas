@@ -31,7 +31,7 @@ export default function NotificationList({userId}:{userId:string}) {
       {items.some(x=>!x.is_read)&&<button className="mini-action" onClick={()=>void markAllRead()}><CheckCheck size={15}/> Tandai dibaca</button>}
     </div>
     {error&&<p className="notice">{error}</p>}
-    {!items.length&&!error?<div className="empty-state"><Bell size={20}/> Belum ada notifikasi baru.</div>:items.map(item=><article className="member-row" key={item.id} style={{opacity:item.is_read?.7:1}}>
+    {!items.length&&!error?<div className="empty-state"><Bell size={20}/> Belum ada notifikasi baru.</div>:items.map(item=><article className="member-row" key={item.id} style={{opacity:item.is_read ? 0.7 : 1}}>
       <div><strong>{item.title}</strong><small>{item.message}</small><small>{new Date(item.created_at).toLocaleString("id-ID")}</small></div>
       {!item.is_read&&<span className="eyebrow">BARU</span>}
     </article>)}
