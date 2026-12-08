@@ -9,7 +9,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-type Tab = "home" | "jadwal" | "absensi" | "notifikasi" | "profil";
+type Tab = "home" | "jadwal" | "absensi" | "notifikasi" | "profil" | "admin";
 
 const tabs: { id: Tab; label: string; href: string; icon: typeof House }[] = [
   { id: "home", label: "Home", href: "/dashboard", icon: House },
@@ -29,7 +29,7 @@ export default async function DashboardPage({
 
   const { user, supabase } = auth;
   const params = await searchParams;
-  const tab: Tab = tabs.some((item) => item.id === params.tab) ? (params.tab as Tab) : "home";
+  const requestedTab = tabs.some((item) => item.id === params.tab) ? (params.tab as Tab) : "home";\n  const tab: Tab = requestedTab;
 
   const [{ data: profile }, { data: membership }, { data: superAdminRpc, error: superAdminRpcError }, { data: superRole }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
@@ -49,6 +49,8 @@ export default async function DashboardPage({
       : "pending";
   const displayName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "Pengguna";
   const roleLabel = isSuper ? "Super Admin" : role === "class_admin" ? "Admin Kelas" : role === "student" ? "Siswa" : "Menunggu verifikasi";
+  const canAdmin = isSuper || (membership?.role === "class_admin" && membership?.membership_status === "active");
+  const visibleTabs = tabs.filter(item => item.id !== "admin" || canAdmin);
 
   return (
     <main className="app-shell">
@@ -64,8 +66,8 @@ export default async function DashboardPage({
       </header>
 
       <section className="welcome">
-        <p className="eyebrow">{tab === "home" ? "DASHBOARD" : tabs.find((item) => item.id === tab)?.label.toUpperCase()}</p>
-        <h1>{tab === "home" ? `Halo, ${displayName.split(" ")[0]}.` : tabs.find((item) => item.id === tab)?.label}</h1>
+        <p className="eyebrow">{tab === "home" ? "DASHBOARD" : visibleTabs.find((item) => item.id === tab)?.label.toUpperCase()}</p>
+        <h1>{tab === "home" ? `Halo, ${displayName.split(" ")[0]}.` : visibleTabs.find((item) => item.id === tab)?.label}</h1>
         <p className="muted">{tab === "home" ? "Selamat datang di ruang absensi kelas." : "Kelola informasi kelas dari satu tempat."}</p>
       </section>
 
