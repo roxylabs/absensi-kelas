@@ -196,7 +196,29 @@ body {
   background-size: 5px 5px;
   mask-image: linear-gradient(to bottom, black, transparent 75%);
 }
-.app-shell > :not(.ambient) { position: relative; z-index: 1; }
+.app-shell > :not(.ambient):not(.bottom-nav) { position: relative; z-index: 1; }
+
+/* Keep the bottom navigation fixed to the viewport, not in document flow. */
+.app-shell > .bottom-nav {
+  position: fixed !important;
+  z-index: 1000 !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  top: auto !important;
+  transform: translate3d(-50%, 0, 0) !important;
+  margin: 0 !important;
+  flex-wrap: nowrap;
+  pointer-events: auto;
+}
+.app-shell {
+  padding-bottom: calc(132px + env(safe-area-inset-bottom));
+}
+@media (min-width: 760px) {
+  .app-shell > .bottom-nav {
+    bottom: max(24px, env(safe-area-inset-bottom)) !important;
+  }
+}
 .glass {
   position: relative;
   overflow: hidden;
