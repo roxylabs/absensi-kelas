@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
-import { Users, QrCode, Download, StopCircle, Plus, ShieldCheck, ChevronDown, Check, School } from "lucide-react";
+import { Users, QrCode, Download, StopCircle, Plus, ShieldCheck, ChevronDown, Check, School, Trash2 } from "lucide-react";
 
 type ClassRow = { id:string; class_name:string };
 type Member = { id:string; class_id:string; user_id:string; role:string; membership_status:string; profile?:{full_name:string|null;email:string|null} };
@@ -73,25 +73,35 @@ export default function AdminPanel() {
     const {error}=await supabase.from("class_members").update({membership_status:status,...(role?{role}:{})}).eq("id",id);
     setNotice(error?.message || "Status anggota diperbarui."); await load();
   }
+  async function deleteSession(id:string) {
+    if(!window.confirm("Hapus sesi ini beserta seluruh data absensinya? Tindakan ini tidak dapat dibatalkan.")) return;
+    const {error}=await supabase.rpc("delete_attendance_session",{target_session:id});
+    setNotice(error?.message || "Sesi dan rekap absensinya berhasil dihapus.");
+    await load();
+  }
   async function endSession(id:string) {
     const {error}=await supabase.rpc("end_attendance_session",{target_session:id});
     setNotice(error?.message || "Sesi absensi diakhiri."); await load();
   }
-  async function exportCsv() {
-    const {data,error}=await supabase.from("attendances").select("scanned_at,status,description,user_id,session_id,class_id").eq("class_id",classId).order("scanned_at",{ascending:false}).limit(5000);
+  async function exportCsv(sessionId?:string) {
+    let query=supabase.from("attendances").select("scanned_at,status,description,user_id,session_id,class_id").eq("class_id",classId).order("scanned_at",{ascending:false}).limit(5000);
+    if(sessionId) query=query.eq("session_id",sessionId);
+    const {data,error}=await query;
     if(error) return setNotice(error.message);
     const XLSX=await import("xlsx");
+    const names=new Map(members.map(m=>[m.user_id,m.profile?.full_name||m.profile?.email||"Nama tidak tersedia"]));
     const rows=(data||[]).map(x=>({
-      "Waktu":x.scanned_at,
+      "Nama Siswa":names.get(x.user_id)||"Nama tidak tersedia",
+      "Email":members.find(m=>m.user_id===x.user_id)?.profile?.email||"",
+      "Waktu":new Date(x.scanned_at).toLocaleString("id-ID"),
       "Status":x.status==="present"?"Hadir":x.status==="permission"?"Izin":"Sakit",
       "Keterangan":x.description||"",
-      "User ID":x.user_id,
-      "Session ID":x.session_id
+      "Sesi":sessions.find(s=>s.id===x.session_id)?.title||"",
     }));
     const worksheet=XLSX.utils.json_to_sheet(rows);
     const workbook=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook,worksheet,"Rekap Absensi");
-    XLSX.writeFile(workbook,"rekap-absensi.xlsx");
+    XLSX.writeFile(workbook,sessionId?`rekap-${(sessions.find(s=>s.id===sessionId)?.title||"sesi").replace(/[^a-z0-9-_]/gi,"-")}.xlsx`:"rekap-absensi.xlsx");
   }
   if(loading) return <section className="glass content-card">Memuat panel administrasi...</section>;
   return <div className="admin-stack">
@@ -127,8 +137,8 @@ export default function AdminPanel() {
     </section>
     <section className="glass content-card">
       <div className="admin-heading"><QrCode/><div><h2>Sesi Absensi</h2><p className="muted">Pantau dan akhiri sesi yang aktif.</p></div></div>
-      {sessions.map(s=><div className="member-row" key={s.id}><div><strong>{s.title}</strong><small>{new Date(s.starts_at).toLocaleString("id-ID")} · {s.status}</small></div>{s.status==="active"&&<button className="mini-action danger" onClick={()=>endSession(s.id)}><StopCircle size={14}/> Akhiri</button>}</div>)}
-      <button className="secondary-action" onClick={exportCsv}><Download size={16}/> Ekspor rekap Excel (.xlsx)</button>
+      {sessions.map(s=><div className="member-row" key={s.id}><div><strong>{s.title}</strong><small>{new Date(s.starts_at).toLocaleString("id-ID")} · {s.status}</small></div>{<div className="row-actions"><button className="mini-action" onClick={()=>void exportCsv(s.id)}><Download size={14}/> Rekap sesi</button>{s.status==="active"&&<button className="mini-action danger" onClick={()=>endSession(s.id)}><StopCircle size={14}/> Akhiri</button>}<button className="mini-action danger" onClick={()=>void deleteSession(s.id)}><Trash2 size={14}/> Hapus</button></div>}</div>)}
+      <button className="secondary-action" onClick={()=>void exportCsv()}><Download size={16}/> Ekspor seluruh rekap Excel (.xlsx)</button>
     </section>
   </div>;
 }
