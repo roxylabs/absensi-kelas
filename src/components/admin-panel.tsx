@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
-import { Users, QrCode, Download, StopCircle, Plus, ShieldCheck } from "lucide-react";
+import { Users, QrCode, Download, StopCircle, Plus, ShieldCheck, ChevronDown, Check, School } from "lucide-react";
 
 type ClassRow = { id:string; class_name:string };
 type Member = { id:string; class_id:string; user_id:string; role:string; membership_status:string; profile?:{full_name:string|null;email:string|null} };
@@ -20,6 +20,8 @@ export default function AdminPanel() {
   const [qr,setQr]=useState<{sessionId:string;dataUrl:string;expiresAt:string}|null>(null);
   const [notice,setNotice]=useState("");
   const [loading,setLoading]=useState(true);
+  const [classMenuOpen,setClassMenuOpen]=useState(false);
+  const classMenuRef=useRef<HTMLDivElement>(null);
 
   async function load() {
     setLoading(true);
@@ -47,6 +49,11 @@ export default function AdminPanel() {
     setLoading(false);
   }
   useEffect(()=>{ void load(); },[]);
+  useEffect(()=>{
+    function closeMenu(event:PointerEvent){ if(classMenuRef.current && !classMenuRef.current.contains(event.target as Node)) setClassMenuOpen(false); }
+    document.addEventListener("pointerdown",closeMenu);
+    return ()=>document.removeEventListener("pointerdown",closeMenu);
+  },[]);
   const selectedMembers=members.filter(m=>m.class_id===classId);
   async function createSession() {
     if(!classId) return setNotice("Pilih kelas terlebih dahulu.");
@@ -85,8 +92,20 @@ export default function AdminPanel() {
   return <div className="admin-stack">
     <section className="glass content-card">
       <div className="admin-heading"><div className="icon-tile"><ShieldCheck/></div><div><h2>Panel Administrasi</h2><p className="muted">Kelola kelas, verifikasi anggota, dan sesi absensi.</p></div></div>
-      <label className="field-label">Kelas</label>
-      <select className="glass-input" value={classId} onChange={e=>setClassId(e.target.value)} disabled={!classes.length}><option value="">{classes.length ? "Pilih kelas..." : "Belum ada kelas aktif"}</option>{classes.map(c=><option key={c.id} value={c.id}>{c.class_name}</option>)}</select>
+      <label className="field-label">Pilih kelas</label>
+      <div className="class-picker" ref={classMenuRef}>
+        <button type="button" className={"class-picker-trigger"+(classMenuOpen?" is-open":"")} onClick={()=>setClassMenuOpen(v=>!v)} disabled={!classes.length} aria-haspopup="listbox" aria-expanded={classMenuOpen}>
+          <span className="class-picker-icon"><School size={19}/></span>
+          <span className="class-picker-copy"><small>KELAS AKTIF</small><strong>{classes.find(item=>item.id===classId)?.class_name||"Belum ada kelas aktif"}</strong></span>
+          <ChevronDown className={"class-picker-chevron"+(classMenuOpen?" rotated":"")} size={19}/>
+        </button>
+        {classMenuOpen&&<div className="class-picker-menu" role="listbox" aria-label="Pilih kelas">
+          <div className="class-picker-caption">PILIH KELAS ABSENSI</div>
+          {classes.map(item=><button type="button" role="option" aria-selected={classId===item.id} key={item.id} className={"class-picker-option"+(classId===item.id?" selected":"")} onClick={()=>{setClassId(item.id);setClassMenuOpen(false);setQr(null);}}>
+            <span className="class-picker-option-icon"><School size={17}/></span><span>{item.class_name}</span>{classId===item.id&&<Check size={17}/>}
+          </button>)}
+        </div>}
+      </div>
       <div className="admin-form-grid">
         <label><span className="field-label">Nama sesi</span><input className="glass-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={100}/></label>
         <label><span className="field-label">Durasi (maks. 180 menit)</span><select className="glass-input" value={duration} onChange={e=>setDuration(Number(e.target.value))}><option value={15}>15 menit</option><option value={30}>30 menit</option><option value={60}>1 jam</option><option value={90}>1,5 jam</option><option value={120}>2 jam</option><option value={180}>3 jam</option></select></label>
