@@ -63,7 +63,8 @@ export default function QrScanner() {
       if (error) throw error;
       setMessage("Absensi berhasil dikirim. Terima kasih!");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Absensi gagal diproses.");
+      const detail = error as { message?: string; details?: string; hint?: string; code?: string } | null;
+      setMessage([detail?.message, detail?.details, detail?.hint ? `Petunjuk: ${detail.hint}` : null, detail?.code ? `Kode: ${detail.code}` : null].filter(Boolean).join(" · ") || (error instanceof Error ? error.message : String(error) !== "[object Object]" ? String(error) : "Terjadi kesalahan yang belum memiliki pesan. Coba muat ulang halaman."));
     } finally { setBusy(false); }
   }
 
