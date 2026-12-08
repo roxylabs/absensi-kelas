@@ -1,113 +1,146 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getVerifiedUser } from "@/lib/auth";
 import { signOut } from "@/app/login/actions";
 import {
-  CalendarDays, ClipboardCheck, Users, ShieldCheck,
-  Clock3, CircleHelp, GraduationCap
+  Bell, CalendarDays, CheckCircle2, ClipboardCheck, Clock3,
+  GraduationCap, House, School, ShieldCheck, UserRound, Users,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+type Tab = "home" | "jadwal" | "absensi" | "notifikasi" | "profil";
+
+const tabs: { id: Tab; label: string; href: string; icon: typeof House }[] = [
+  { id: "home", label: "Home", href: "/dashboard", icon: House },
+  { id: "jadwal", label: "Jadwal", href: "/dashboard?tab=jadwal", icon: CalendarDays },
+  { id: "absensi", label: "Absensi", href: "/dashboard?tab=absensi", icon: ClipboardCheck },
+  { id: "notifikasi", label: "Notifikasi", href: "/dashboard?tab=notifikasi", icon: Bell },
+  { id: "profil", label: "Profil", href: "/dashboard?tab=profil", icon: UserRound },
+];
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const auth = await getVerifiedUser();
   if (!auth) redirect("/login");
 
   const { user, supabase } = auth;
+  const params = await searchParams;
+  const tab: Tab = tabs.some((item) => item.id === params.tab) ? (params.tab as Tab) : "home";
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, avatar_url")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, { data: membership }, { data: superRole }] = await Promise.all([
+    supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
+    supabase.from("class_members").select("role, membership_status, classes(class_name)").eq("user_id", user.id).maybeSingle(),
+    supabase.from("app_roles").select("role").eq("user_id", user.id).eq("role", "super_admin").maybeSingle(),
+  ]);
 
-  const { data: membership } = await supabase
-    .from("class_members")
-    .select("role, classes(class_name)")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  const { data: superRole } = await supabase
-    .from("app_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .eq("role", "super_admin")
-    .maybeSingle();
-
-  const role = superRole?.role ?? membership?.role ?? "pending";
+  const role = superRole?.role ?? (membership?.membership_status === "active" ? membership.role : "pending");
   const classInfo = membership?.classes as unknown as { class_name: string } | null;
-  const displayName = profile?.full_name || user.user_metadata?.full_name || "Pengguna";
+  const displayName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "Pengguna";
+  const isSuper = role === "super_admin";
+  const roleLabel = isSuper ? "Super Admin" : role === "class_admin" ? "Admin Kelas" : role === "student" ? "Siswa" : "Menunggu verifikasi";
 
   return (
     <main className="app-shell">
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
+      <div className="ambient ambient-one" aria-hidden="true" />
+      <div className="ambient ambient-two" aria-hidden="true" />
 
       <header className="topbar glass">
-        <div className="brand-inline">
-          <div className="brand-mark small"><GraduationCap size={20} /></div>
+        <Link className="brand-inline brand-link" href="/dashboard" aria-label="Absensi Kelas - Beranda">
+          <div className="brand-mark small"><School size={21} strokeWidth={2.2} /></div>
           <div><strong>Absensi Kelas</strong><small>SMKN 11 GARUT</small></div>
-        </div>
+        </Link>
         <form action={signOut}><button className="ghost-button" type="submit">Keluar</button></form>
       </header>
 
       <section className="welcome">
-        <p className="eyebrow">DASHBOARD</p>
-        <h1>Halo, {displayName.split(" ")[0]}.</h1>
-        <p className="muted">Selamat datang di ruang absensi kelas.</p>
+        <p className="eyebrow">{tab === "home" ? "DASHBOARD" : tabs.find((item) => item.id === tab)?.label.toUpperCase()}</p>
+        <h1>{tab === "home" ? `Halo, ${displayName.split(" ")[0]}.` : tabs.find((item) => item.id === tab)?.label}</h1>
+        <p className="muted">{tab === "home" ? "Selamat datang di ruang absensi kelas." : "Kelola informasi kelas dari satu tempat."}</p>
       </section>
 
-      {role === "pending" ? (
-        <section className="glass pending-card">
-          <div className="icon-tile"><Clock3 /></div>
-          <h2>Akun menunggu verifikasi</h2>
-          <p className="muted">
-            Akun Google berhasil masuk. Administrasi kelas perlu memverifikasi
-            keanggotaan XI TKJ 1 sebelum fitur absensi dapat digunakan.
-          </p>
-          <p className="small-muted">Email: {user.email}</p>
-        </section>
-      ) : (
+      {tab === "home" && (
         <>
           <section className="status-card glass">
             <div>
-              <span className="eyebrow">AKUN AKTIF</span>
-              <h2>{role === "super_admin" ? "Super Admin" : role === "class_admin" ? "Administrasi Kelas" : "Siswa"}</h2>
-              <p className="muted">{classInfo?.class_name ?? "Seluruh kelas"}</p>
+              <span className="eyebrow">STATUS AKUN</span>
+              <h2>{roleLabel}</h2>
+              <p className="muted">{isSuper ? "Akses seluruh kelas" : classInfo?.class_name ?? "XI TKJ 1"}</p>
             </div>
             <div className="status-orb"><ShieldCheck size={27} /></div>
           </section>
-
-          <section className="quick-grid">
-            <article className="glass quick-card">
-              <div className="icon-tile"><ClipboardCheck /></div>
-              <h3>Absensi</h3>
-              <p className="muted">Sistem scan QR akan tersedia setelah modul sesi diaktifkan.</p>
-            </article>
-            <article className="glass quick-card">
-              <div className="icon-tile"><CalendarDays /></div>
-              <h3>Jadwal</h3>
-              <p className="muted">Ringkasan kegiatan dan sesi kelas.</p>
-            </article>
-            <article className="glass quick-card">
-              <div className="icon-tile"><Users /></div>
-              <h3>Anggota kelas</h3>
-              <p className="muted">XI TKJ 1</p>
-            </article>
-            <article className="glass quick-card">
-              <div className="icon-tile"><CircleHelp /></div>
-              <h3>Pusat bantuan</h3>
-              <p className="muted">Informasi penggunaan aplikasi.</p>
-            </article>
-          </section>
+          {role === "pending" ? (
+            <section className="glass pending-card">
+              <div className="icon-tile"><Clock3 /></div>
+              <h2>Akun menunggu verifikasi</h2>
+              <p className="muted">Akun Google berhasil masuk. Administrasi kelas perlu memverifikasi keanggotaan XI TKJ 1 sebelum fitur absensi dapat digunakan.</p>
+              <p className="small-muted">Email: {user.email}</p>
+            </section>
+          ) : (
+            <section className="quick-grid">
+              <Link className="glass quick-card quick-link" href="/dashboard?tab=absensi">
+                <div className="icon-tile"><ClipboardCheck /></div><h3>Absensi</h3>
+                <p className="muted">Buka halaman kehadiran kelas.</p><span className="card-action">Buka halaman →</span>
+              </Link>
+              <Link className="glass quick-card quick-link" href="/dashboard?tab=jadwal">
+                <div className="icon-tile"><CalendarDays /></div><h3>Jadwal</h3>
+                <p className="muted">Lihat informasi jadwal pelajaran.</p><span className="card-action">Buka halaman →</span>
+              </Link>
+              <Link className="glass quick-card quick-link" href="/dashboard?tab=notifikasi">
+                <div className="icon-tile"><Bell /></div><h3>Notifikasi</h3>
+                <p className="muted">Lihat pemberitahuan akun dan kelas.</p><span className="card-action">Buka halaman →</span>
+              </Link>
+              <Link className="glass quick-card quick-link" href="/dashboard?tab=profil">
+                <div className="icon-tile"><UserRound /></div><h3>Profil</h3>
+                <p className="muted">Lihat informasi akun kamu.</p><span className="card-action">Buka halaman →</span>
+              </Link>
+              {isSuper && <Link className="glass quick-card quick-link" href="/dashboard?tab=profil">
+                <div className="icon-tile"><Users /></div><h3>Super Admin</h3>
+                <p className="muted">Akun ini memiliki akses pengelolaan seluruh kelas.</p><span className="card-action">Akun administrator ✓</span>
+              </Link>}
+            </section>
+          )}
         </>
       )}
 
+      {tab === "jadwal" && <section className="glass content-card">
+        <div className="icon-tile"><CalendarDays /></div><h2>Jadwal Pelajaran</h2>
+        <p className="muted">Belum ada jadwal yang ditambahkan. Jadwal akan muncul di sini setelah data pelajaran kelas XI TKJ 1 dimasukkan oleh administrator.</p>
+        <div className="empty-state"><Clock3 size={20} /> Belum ada jadwal tersedia</div>
+      </section>}
+
+      {tab === "absensi" && <section className="glass content-card">
+        <div className="icon-tile"><ClipboardCheck /></div><h2>Absensi Kelas</h2>
+        <p className="muted">Halaman absensi siap menjadi tempat scan QR dan melihat riwayat kehadiran. Sesi absensi belum tersedia saat ini.</p>
+        <div className="empty-state"><CheckCircle2 size={20} /> Belum ada sesi absensi aktif</div>
+      </section>}
+
+      {tab === "notifikasi" && <section className="glass content-card">
+        <div className="icon-tile"><Bell /></div><h2>Notifikasi</h2>
+        <p className="muted">Pemberitahuan verifikasi akun, jadwal, dan informasi absensi akan ditampilkan di halaman ini.</p>
+        <div className="empty-state"><Bell size={20} /> Belum ada notifikasi baru</div>
+      </section>}
+
+      {tab === "profil" && <section className="glass content-card profile-card">
+        <div className="profile-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <UserRound size={30} />}</div>
+        <h2>{displayName}</h2>
+        <p className="muted">{user.email}</p>
+        <div className="profile-details">
+          <div><span>Status akun</span><strong>{roleLabel}</strong></div>
+          <div><span>Kelas</span><strong>{isSuper ? "Semua kelas" : classInfo?.class_name ?? "XI TKJ 1"}</strong></div>
+          <div><span>Metode masuk</span><strong>Google</strong></div>
+        </div>
+      </section>}
+
       <nav className="bottom-nav glass" aria-label="Navigasi utama">
-        <a className="nav-item active" href="/dashboard"><span>⌂</span>Home</a>
-        <a className="nav-item" href="/dashboard"><CalendarDays size={19} />Jadwal</a>
-        <a className="nav-item scan-nav" href="/dashboard"><ClipboardCheck size={20} />Absensi</a>
-        <a className="nav-item" href="/dashboard"><span>♧</span>Notifikasi</a>
-        <a className="nav-item" href="/dashboard"><span>◎</span>Profil</a>
+        {tabs.map(({ id, label, href, icon: Icon }) => (
+          <Link key={id} className={`nav-item ${tab === id ? "active" : ""}`} href={href} aria-current={tab === id ? "page" : undefined}>
+            <Icon size={20} strokeWidth={1.9} /><span className="nav-label">{label}</span>
+          </Link>
+        ))}
       </nav>
     </main>
   );
