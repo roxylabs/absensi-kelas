@@ -76,10 +76,11 @@ export default function QrScanner() {
       <option value="present">Hadir</option><option value="permission">Izin</option><option value="sick">Sakit</option>
     </select>
     {status !== "present" && <textarea className="glass-input" placeholder="Tuliskan alasan izin/sakit..." maxLength={500} value={note} onChange={e=>setNote(e.target.value)} />}
-    <div id={mountId} className="qr-reader" />
-    <button className="primary-action" onClick={startCamera} disabled={busy || (status !== "present" && !note.trim())}>
-      {busy ? <Loader2 className="spin" /> : <Camera size={18}/>} Mulai Scan Kamera
+    <button type="button" className="primary-action" onClick={startCamera} disabled={busy || cameraOn || (status !== "present" && !note.trim())}>
+      {busy ? <Loader2 className="spin" /> : <Camera size={18}/>} {cameraOn ? "Kamera Aktif" : "Mulai Scan Kamera"}
     </button>
+    {cameraOn && <button type="button" className="secondary-action" onClick={() => void stopCamera()}>Matikan Kamera</button>}
+    <div id={mountId} className="qr-reader" />
     {message && <p className="notice">{message}</p>}
   </section>;
 }
