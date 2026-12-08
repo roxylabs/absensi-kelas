@@ -157,3 +157,58 @@ grant execute on function public.submit_qr_attendance(text,text,text,double prec
 grant execute on function public.end_attendance_session(uuid) to authenticated;
 grant select on public.class_schedules to authenticated;
 
+
+
+-- Allow a class admin to see the basic identity of members in their own class.
+drop policy if exists "profile read own or super" on public.profiles;
+create policy "profile read own super or class admin"
+on public.profiles for select to authenticated
+using (
+  id = (select auth.uid())
+  or public.is_super_admin()
+  or exists (
+    select 1 from public.class_members m
+    where m.user_id = profiles.id
+      and public.is_active_class_admin(m.class_id)
+  )
+);
+
+-- New Google signups automatically request membership in the initial class.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  default_class uuid;
+begin
+  insert into public.profiles(id, full_name, email, avatar_url)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture')
+  )
+  on conflict (id) do nothing;
+
+  select id into default_class from public.classes where class_name = 'XI TKJ 1' limit 1;
+  if default_class is not null then
+    insert into public.class_members(class_id, user_id, role, membership_status)
+    values(default_class, new.id, 'student', 'pending')
+    on conflict (class_id, user_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+-- Backfill the initial class membership for existing accounts that do not yet have one.
+insert into public.class_members(class_id, user_id, role, membership_status)
+select c.id, u.id, 'student', 'pending'
+from public.classes c
+cross join auth.users u
+where c.class_name = 'XI TKJ 1'
+  and not exists (
+    select 1 from public.class_members m
+    where m.class_id = c.id and m.user_id = u.id
+  );
