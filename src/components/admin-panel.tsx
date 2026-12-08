@@ -25,10 +25,13 @@ export default function AdminPanel() {
     setLoading(true);
     const [{data:c},{data:m},{data:s}] = await Promise.all([
       supabase.from("classes").select("id,class_name").order("class_name"),
-      supabase.from("class_members").select("id,user_id,role,membership_status,profiles(full_name,email)").order("joined_at",{ascending:false}),
+      supabase.from("class_members").select("id,class_id,user_id,role,membership_status").order("joined_at",{ascending:false}),
       supabase.from("attendance_sessions").select("id,title,starts_at,ends_at,status,class_id").order("created_at",{ascending:false}).limit(50)
     ]);
-    setClasses(c||[]); setMembers((m||[]) as unknown as Member[]); setSessions(s||[]);
+    const userIds=[...new Set((m||[]).map(x=>x.user_id))];
+    const {data:profiles}=userIds.length ? await supabase.from("profiles").select("id,full_name,email").in("id",userIds) : {data:[]};
+    const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
+    setClasses(c||[]); setMembers((m||[]).map(x=>({...x,profile:profileMap.get(x.user_id)})) as Member[]); setSessions(s||[]);
     if (!classId && c?.[0]) setClassId(c[0].id);
     setLoading(false);
   }
@@ -76,6 +79,8 @@ export default function AdminPanel() {
     <section className="glass content-card">
       <div className="admin-heading"><Users/><div><h2>Verifikasi Anggota</h2><p className="muted">Terima atau tolak permintaan bergabung.</p></div></div>
       {selectedMembers.filter(m=>m.membership_status==="pending").length===0 ? <p className="empty-state">Tidak ada permintaan verifikasi.</p> : selectedMembers.filter(m=>m.membership_status==="pending").map(m=><div className="member-row" key={m.id}><div><strong>{m.profile?.full_name||m.profile?.email||m.user_id.slice(0,8)}</strong><small>{m.profile?.email||m.role}</small></div><div className="row-actions"><button className="mini-action" onClick={()=>updateMember(m.id,"active")}>Terima</button><button className="mini-action danger" onClick={()=>updateMember(m.id,"rejected")}>Tolak</button></div></div>)}
+      <h3>Anggota aktif</h3>
+      {selectedMembers.filter(m=>m.membership_status==="active").map(m=><div className="member-row" key={m.id}><div><strong>{m.profile?.full_name||m.profile?.email||m.user_id.slice(0,8)}</strong><small>{m.profile?.email||m.role} · {m.role==="class_admin"?"Admin kelas":"Siswa"}</small></div>{m.role==="student"&&<button className="mini-action" onClick={()=>updateMember(m.id,"active","class_admin")}>Jadikan admin</button>}{m.role==="class_admin"&&<button className="mini-action danger" onClick={()=>updateMember(m.id,"active","student")}>Jadikan siswa</button>}</div>)}
     </section>
     <section className="glass content-card">
       <div className="admin-heading"><QrCode/><div><h2>Sesi Absensi</h2><p className="muted">Pantau dan akhiri sesi yang aktif.</p></div></div>
