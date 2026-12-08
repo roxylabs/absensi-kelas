@@ -212,3 +212,8 @@ where c.class_name = 'XI TKJ 1'
     select 1 from public.class_members m
     where m.class_id = c.id and m.user_id = u.id
   );
+
+-- Ensure authenticated users can read active class options in the admin UI.
+-- RLS still controls who may manage class records.
+grant select on public.classes to authenticated;
+grant insert, update, delete on public.classes to authenticated;
