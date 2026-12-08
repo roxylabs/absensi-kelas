@@ -48,7 +48,7 @@ export default function AdminPanel() {
     setSessions(s||[]);
     setLoading(false);
   }
-  useEffect(()=>{ void load(); },[]);
+  useEffect(()=>{\n    void load();\n    const timer=window.setInterval(()=>{ if(document.visibilityState==="visible") void load(); },15000);\n    const refresh=()=>{ if(document.visibilityState==="visible") void load(); };\n    window.addEventListener("focus",refresh);\n    return ()=>{ window.clearInterval(timer); window.removeEventListener("focus",refresh); };\n  },[]);
   useEffect(()=>{
     function closeMenu(event:PointerEvent){ if(classMenuRef.current && !classMenuRef.current.contains(event.target as Node)) setClassMenuOpen(false); }
     document.addEventListener("pointerdown",closeMenu);
@@ -91,7 +91,7 @@ export default function AdminPanel() {
   if(loading) return <section className="glass content-card">Memuat panel administrasi...</section>;
   return <div className="admin-stack">
     <section className="glass content-card">
-      <div className="admin-heading"><div className="icon-tile"><ShieldCheck/></div><div><h2>Panel Administrasi</h2><p className="muted">Kelola kelas, verifikasi anggota, dan sesi absensi.</p></div></div>
+      <div className="admin-heading"><div className="icon-tile"><ShieldCheck/></div><div style={{flex:1}}><h2>Panel Administrasi</h2><p className="muted">Kelola kelas, verifikasi anggota, dan sesi absensi.</p></div><button type="button" className="mini-action" onClick={()=>void load()}>Muat ulang</button></div>
       <label className="field-label">Pilih kelas</label>
       <div className="class-picker" ref={classMenuRef}>
         <button type="button" className={"class-picker-trigger"+(classMenuOpen?" is-open":"")} onClick={()=>setClassMenuOpen(v=>!v)} disabled={!classes.length} aria-haspopup="listbox" aria-expanded={classMenuOpen}>
@@ -116,7 +116,7 @@ export default function AdminPanel() {
     </section>
     <section className="glass content-card">
       <div className="admin-heading"><Users/><div><h2>Verifikasi Anggota</h2><p className="muted">Terima atau tolak permintaan bergabung.</p></div></div>
-      {selectedMembers.filter(m=>m.membership_status==="pending").length===0 ? <p className="empty-state">Tidak ada permintaan verifikasi.</p> : selectedMembers.filter(m=>m.membership_status==="pending").map(m=><div className="member-row" key={m.id}><div><strong>{m.profile?.full_name||m.profile?.email||m.user_id.slice(0,8)}</strong><small>{m.profile?.email||m.role}</small></div><div className="row-actions"><button className="mini-action" onClick={()=>updateMember(m.id,"active")}>Terima</button><button className="mini-action danger" onClick={()=>updateMember(m.id,"rejected")}>Tolak</button></div></div>)}
+      {selectedMembers.filter(m=>m.membership_status==="pending").length===0 ? <p className="empty-state">Belum ada permintaan verifikasi pada kelas ini. Panel memperbarui otomatis setiap 15 detik.</p> : selectedMembers.filter(m=>m.membership_status==="pending").map(m=><div className="member-row" key={m.id}><div><strong>{m.profile?.full_name||m.profile?.email||m.user_id.slice(0,8)}</strong><small>{m.profile?.email||m.role} · {classes.find(c=>c.id===m.class_id)?.class_name||"Kelas"}</small></div><div className="row-actions"><button className="mini-action" onClick={()=>updateMember(m.id,"active")}>Terima</button><button className="mini-action danger" onClick={()=>updateMember(m.id,"rejected")}>Tolak</button></div></div>)}
       <h3>Anggota aktif</h3>
       {selectedMembers.filter(m=>m.membership_status==="active").map(m=><div className="member-row" key={m.id}><div><strong>{m.profile?.full_name||m.profile?.email||m.user_id.slice(0,8)}</strong><small>{m.profile?.email||m.role} · {m.role==="class_admin"?"Admin kelas":"Siswa"}</small></div>{m.role==="student"&&<button className="mini-action" onClick={()=>updateMember(m.id,"active","class_admin")}>Jadikan admin</button>}{m.role==="class_admin"&&<button className="mini-action danger" onClick={()=>updateMember(m.id,"active","student")}>Jadikan siswa</button>}</div>)}
     </section>
