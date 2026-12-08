@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import { createClient } from "@/lib/supabase/client";
+import { Users, QrCode, Download, StopCircle, Plus, ShieldCheck } from "lucide-react";
+
+type ClassRow = { id:string; class_name:string };
+type Member = { id:string; user_id:string; role:string; membership_status:string; profiles?:{full_name:string|null;email:string|null} };
+type Session = { id:string; title:string; starts_at:string; ends_at:string; status:string; class_id:string };
+
+export default function AdminPanel() {
+  const supabase = createClient();
+  const [classes,setClasses]=useState<ClassRow[]>([]);
+  const [classId,setClassId]=useState("");
+  const [members,setMembers]=useState<Member[]>([]);
+  const [sessions,setSessions]=useState<Session[]>([]);
+  const [title,setTitle]=useState("Absensi kelas");
+  const [duration,setDuration]=useState(60);
+  const [qr,setQr]=useState<{sessionId:string;dataUrl:string;expiresAt:string}|null>(null);
+  const [notice,setNotice]=useState("");
+  const [loading,setLoading]=useState(true);
+
+  async function load() {
+    setLoading(true);
+    const [{data:c},{data:m},{data:s}] = await Promise.all([
+      supabase.from("classes").select("id,class_name").order("class_name"),
+      supabase.from("class_members").select("id,user_id,role,membership_status,profiles(full_name,email)").order("joined_at",{ascending:false}),
+      supabase.from("attendance_sessions").select("id,title,starts_at,ends_at,status,class_id").order("created_at",{ascending:false}).limit(50)
+    ]);
+    setClasses(c||[]); setMembers((m||[]) as unknown as Member[]); setSessions(s||[]);
+    if (!classId && c?.[0]) setClassId(c[0].id);
+    setLoading(false);
+  }
+  useEffect(()=>{ void load(); },[]);
+  const selectedMembers=members.filter(m=>!classId || true); // membership rows are scoped by RLS; class association is added in the detailed view.
+  async function createSession() {
+    if(!classId) return setNotice("Pilih kelas terlebih dahulu.");
+    const {data,error}=await supabase.rpc("create_attendance_session",{target_class:classId,session_title:title,duration_minutes:duration});
+    if(error) return setNotice(error.message);
+    const row=Array.isArray(data)?data[0]:data;
+    if(!row?.qr_token) return setNotice("Sesi dibuat, tetapi token QR tidak diterima.");
+    const dataUrl=await QRCode.toDataURL(JSON.stringify({token:row.qr_token}),{width:480,margin:2,errorCorrectionLevel:"H",color:{dark:"#101a32",light:"#ffffff"}});
+    setQr({sessionId:row.session_id,dataUrl,expiresAt:row.expires_at}); setNotice("Sesi QR berhasil dibuat."); await load();
+  }
+  async function updateMember(id:string, status:"active"|"rejected", role?:string) {
+    const {error}=await supabase.from("class_members").update({membership_status:status,...(role?{role}:{})}).eq("id",id);
+    setNotice(error?.message || "Status anggota diperbarui."); await load();
+  }
+  async function endSession(id:string) {
+    const {error}=await supabase.rpc("end_attendance_session",{target_session:id});
+    setNotice(error?.message || "Sesi absensi diakhiri."); await load();
+  }
+  async function exportCsv() {
+    const {data,error}=await supabase.from("attendances").select("scanned_at,status,description,user_id,session_id,class_id").order("scanned_at",{ascending:false}).limit(5000);
+    if(error) return setNotice(error.message);
+    const rows=[["Waktu","Status","Keterangan","User ID","Session ID","Class ID"],...(data||[]).map(x=>[x.scanned_at,x.status,x.description||"",x.user_id,x.session_id,x.class_id])];
+    const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
+    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a"); a.href=url; a.download="rekap-absensi.csv"; a.click(); URL.revokeObjectURL(url);
+  }
+  if(loading) return <section className="glass content-card">Memuat panel administrasi...</section>;
+  return <div className="admin-stack">
+    <section className="glass content-card">
+      <div className="admin-heading"><div className="icon-tile"><ShieldCheck/></div><div><h2>Panel Administrasi</h2><p className="muted">Kelola kelas, verifikasi anggota, dan sesi absensi.</p></div></div>
+      <label className="field-label">Kelas</label>
+      <select className="glass-input" value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.class_name}</option>)}</select>
+      <div className="admin-form-grid">
+        <label><span className="field-label">Nama sesi</span><input className="glass-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={100}/></label>
+        <label><span className="field-label">Durasi (maks. 180 menit)</span><select className="glass-input" value={duration} onChange={e=>setDuration(Number(e.target.value))}><option value={15}>15 menit</option><option value={30}>30 menit</option><option value={60}>1 jam</option><option value={90}>1,5 jam</option><option value={120}>2 jam</option><option value={180}>3 jam</option></select></label>
+      </div>
+      <button className="primary-action" onClick={createSession}><Plus size={18}/> Buat Sesi & QR</button>
+      {qr && <div className="qr-result"><img src={qr.dataUrl} alt="QR absensi"/><p className="muted">Berlaku sampai {new Date(qr.expiresAt).toLocaleString("id-ID")}</p><a className="card-action" href={qr.dataUrl} download="qr-absensi.png"><Download size={16}/> Unduh QR</a></div>}
+      {notice && <p className="notice">{notice}</p>}
+    </section>
+    <section className="glass content-card">
+      <div className="admin-heading"><Users/><div><h2>Verifikasi Anggota</h2><p className="muted">Terima atau tolak permintaan bergabung.</p></div></div>
+      {members.filter(m=>m.membership_status==="pending").length===0 ? <p className="empty-state">Tidak ada permintaan verifikasi.</p> : members.filter(m=>m.membership_status==="pending").map(m=><div className="member-row" key={m.id}><div><strong>{m.profiles?.full_name||m.profiles?.email||m.user_id.slice(0,8)}</strong><small>{m.profiles?.email||m.role}</small></div><div className="row-actions"><button className="mini-action" onClick={()=>updateMember(m.id,"active")}>Terima</button><button className="mini-action danger" onClick={()=>updateMember(m.id,"rejected")}>Tolak</button></div></div>)}
+    </section>
+    <section className="glass content-card">
+      <div className="admin-heading"><QrCode/><div><h2>Sesi Absensi</h2><p className="muted">Pantau dan akhiri sesi yang aktif.</p></div></div>
+      {sessions.map(s=><div className="member-row" key={s.id}><div><strong>{s.title}</strong><small>{new Date(s.starts_at).toLocaleString("id-ID")} · {s.status}</small></div>{s.status==="active"&&<button className="mini-action danger" onClick={()=>endSession(s.id)}><StopCircle size={14}/> Akhiri</button>}</div>)}
+      <button className="secondary-action" onClick={exportCsv}><Download size={16}/> Ekspor rekap CSV</button>
+    </section>
+  </div>;
+}
