@@ -9,28 +9,28 @@ type ScanResult = { token: string };
 export default function QrScanner() {
   const mountId = "attendance-qr-reader";
   const scannerRef = useRef<any>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [cameraOn, setCameraOn] = useState(false);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"present"|"permission"|"sick">("present");
   const [note, setNote] = useState("");
 
-  useEffect(() => () => { scannerRef.current?.stop().catch(() => {}); }, []);
+  useEffect(() => () => { scannerRef.current?.stop().catch(() => {}); }, []);\n\n  async function stopCamera() {\n    const scanner = scannerRef.current;\n    if (scanner) { await scanner.stop().catch(() => {}); await scanner.clear().catch(() => {}); scannerRef.current = null; }\n    setCameraOn(false);\n  }
 
   async function startCamera() {
     setMessage("");
     try {
       const { Html5Qrcode } = await import("html5-qrcode");
-      const scanner = new Html5Qrcode(mountId);
+      if (scannerRef.current) await stopCamera();\n      const scanner = new Html5Qrcode(mountId);
       scannerRef.current = scanner;
       await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 230, height: 230 } },
         async (decoded: string) => {
-          await scanner.stop().catch(() => {});
+          await scanner.stop().catch(() => {});\n          setCameraOn(false);
           let token = decoded;
           try { const parsed = JSON.parse(decoded) as ScanResult; token = parsed.token || decoded; } catch {}
           await submit(token);
-        }, () => {});
+        }, () => {});\n      setCameraOn(true);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Kamera tidak dapat dibuka. Periksa izin kamera dan gunakan HTTPS.");
+      setCameraOn(false);\n      setMessage(error instanceof Error ? error.message : "Kamera tidak dapat dibuka. Periksa izin kamera dan gunakan HTTPS.");
     }
   }
 
