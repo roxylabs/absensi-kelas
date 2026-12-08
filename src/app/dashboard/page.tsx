@@ -31,16 +31,23 @@ export default async function DashboardPage({
   const params = await searchParams;
   const tab: Tab = tabs.some((item) => item.id === params.tab) ? (params.tab as Tab) : "home";
 
-  const [{ data: profile }, { data: membership }, { data: superRole }] = await Promise.all([
+  const [{ data: profile }, { data: membership }, { data: superAdminRpc, error: superAdminRpcError }, { data: superRole }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
     supabase.from("class_members").select("role, membership_status, classes(class_name)").eq("user_id", user.id).maybeSingle(),
+    // SECURITY DEFINER RPC checks the role without depending on app_roles table RLS.
+    supabase.rpc("is_super_admin"),
+    // Fallback for projects where the RPC migration has not been applied.
     supabase.from("app_roles").select("role").eq("user_id", user.id).eq("role", "super_admin").maybeSingle(),
   ]);
 
-  const role = superRole?.role ?? (membership?.membership_status === "active" ? membership.role : "pending");
+  const isSuper = superAdminRpc === true || (!superAdminRpcError && superRole?.role === "super_admin");
   const classInfo = membership?.classes as unknown as { class_name: string } | null;
+  const role = isSuper
+    ? "super_admin"
+    : membership?.membership_status === "active"
+      ? membership.role
+      : "pending";
   const displayName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "Pengguna";
-  const isSuper = role === "super_admin";
   const roleLabel = isSuper ? "Super Admin" : role === "class_admin" ? "Admin Kelas" : role === "student" ? "Siswa" : "Menunggu verifikasi";
 
   return (
