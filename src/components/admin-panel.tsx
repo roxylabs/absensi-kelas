@@ -48,7 +48,13 @@ export default function AdminPanel() {
     setSessions(s||[]);
     setLoading(false);
   }
-  useEffect(()=>{\n    void load();\n    const timer=window.setInterval(()=>{ if(document.visibilityState==="visible") void load(); },15000);\n    const refresh=()=>{ if(document.visibilityState==="visible") void load(); };\n    window.addEventListener("focus",refresh);\n    return ()=>{ window.clearInterval(timer); window.removeEventListener("focus",refresh); };\n  },[]);
+  useEffect(()=>{
+    void load();
+    const timer=window.setInterval(()=>{ if(document.visibilityState==="visible") void load(); },15000);
+    const refresh=()=>{ if(document.visibilityState==="visible") void load(); };
+    window.addEventListener("focus",refresh);
+    return ()=>{ window.clearInterval(timer); window.removeEventListener("focus",refresh); };
+  },[]);
   useEffect(()=>{
     function closeMenu(event:PointerEvent){ if(classMenuRef.current && !classMenuRef.current.contains(event.target as Node)) setClassMenuOpen(false); }
     document.addEventListener("pointerdown",closeMenu);
