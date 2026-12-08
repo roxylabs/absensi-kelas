@@ -55,12 +55,20 @@ export default function AdminPanel() {
     setNotice(error?.message || "Sesi absensi diakhiri."); await load();
   }
   async function exportCsv() {
-    const {data,error}=await supabase.from("attendances").select("scanned_at,status,description,user_id,session_id,class_id").order("scanned_at",{ascending:false}).limit(5000);
+    const {data,error}=await supabase.from("attendances").select("scanned_at,status,description,user_id,session_id,class_id").eq("class_id",classId).order("scanned_at",{ascending:false}).limit(5000);
     if(error) return setNotice(error.message);
-    const rows=[["Waktu","Status","Keterangan","User ID","Session ID","Class ID"],...(data||[]).map(x=>[x.scanned_at,x.status,x.description||"",x.user_id,x.session_id,x.class_id])];
-    const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
-    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
-    const a=document.createElement("a"); a.href=url; a.download="rekap-absensi.csv"; a.click(); URL.revokeObjectURL(url);
+    const XLSX=await import("xlsx");
+    const rows=(data||[]).map(x=>({
+      "Waktu":x.scanned_at,
+      "Status":x.status==="present"?"Hadir":x.status==="permission"?"Izin":"Sakit",
+      "Keterangan":x.description||"",
+      "User ID":x.user_id,
+      "Session ID":x.session_id
+    }));
+    const worksheet=XLSX.utils.json_to_sheet(rows);
+    const workbook=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook,worksheet,"Rekap Absensi");
+    XLSX.writeFile(workbook,"rekap-absensi.xlsx");
   }
   if(loading) return <section className="glass content-card">Memuat panel administrasi...</section>;
   return <div className="admin-stack">
@@ -85,7 +93,7 @@ export default function AdminPanel() {
     <section className="glass content-card">
       <div className="admin-heading"><QrCode/><div><h2>Sesi Absensi</h2><p className="muted">Pantau dan akhiri sesi yang aktif.</p></div></div>
       {sessions.map(s=><div className="member-row" key={s.id}><div><strong>{s.title}</strong><small>{new Date(s.starts_at).toLocaleString("id-ID")} · {s.status}</small></div>{s.status==="active"&&<button className="mini-action danger" onClick={()=>endSession(s.id)}><StopCircle size={14}/> Akhiri</button>}</div>)}
-      <button className="secondary-action" onClick={exportCsv}><Download size={16}/> Ekspor rekap CSV</button>
+      <button className="secondary-action" onClick={exportCsv}><Download size={16}/> Ekspor rekap Excel (.xlsx)</button>
     </section>
   </div>;
 }
