@@ -12,17 +12,21 @@ export async function proxy(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet, headers) {
-          cookiesToSet.forEach(({ name, value, options }) => {
+        setAll(cookiesToSet) {
+          // Update request cookies so server components see the refreshed session.
+          cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
+          });
+
+          // Recreate the response and attach every refreshed cookie.
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => {
             response.cookies.set(name, value, {
               ...options,
               sameSite: "lax",
               secure: process.env.NODE_ENV === "production",
             });
           });
-
-          headers?.forEach((value, key) => response.headers.set(key, value));
         },
       },
     }
