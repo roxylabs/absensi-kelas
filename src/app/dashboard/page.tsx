@@ -5,6 +5,7 @@ import { signOut } from "@/app/login/actions";
 import { Bell, CalendarDays, ClipboardCheck, Clock3, House, School, ShieldCheck, UserRound, Settings } from "lucide-react";
 import QrScanner from "@/components/qr-scanner";
 import AdminPanel from "@/components/admin-panel";
+import NotificationList from "@/components/notification-list";
 
 export const dynamic = "force-dynamic";
 type Tab = "home" | "jadwal" | "absensi" | "notifikasi" | "profil" | "admin";
@@ -68,7 +69,7 @@ export default async function DashboardPage({searchParams}:{searchParams:Promise
 
     {tab==="jadwal"&&<section className="glass content-card"><div className="icon-tile"><CalendarDays/></div><h2>Jadwal Pelajaran</h2><p className="muted">Jadwal kelas akan ditampilkan di sini setelah admin mengisi data jadwal.</p><div className="empty-state"><Clock3 size={20}/> Belum ada jadwal tersedia</div></section>}
     {tab==="absensi"&&<>{isStudent?<QrScanner/>:<section className="glass content-card"><div className="icon-tile"><ClipboardCheck/></div><h2>Absensi Kelas</h2><p className="muted">{canAdmin?"Sebagai admin, buat sesi QR melalui Panel Admin.":"Keanggotaan kelas harus aktif sebelum melakukan absensi."}</p></section>}</>}
-    {tab==="notifikasi"&&<section className="glass content-card"><div className="icon-tile"><Bell/></div><h2>Notifikasi</h2><p className="muted">Pemberitahuan verifikasi, jadwal, dan informasi absensi akan muncul di sini.</p><div className="empty-state"><Bell size={20}/> Belum ada notifikasi baru</div></section>}
+    {tab==="notifikasi"&&<NotificationList userId={user.id}/>}
     {tab==="profil"&&<section className="glass content-card profile-card"><div className="profile-avatar">{profile?.avatar_url?<img src={profile.avatar_url} alt=""/>:<UserRound size={30}/>}</div><h2>{displayName}</h2><p className="muted">{user.email}</p><div className="profile-details"><div><span>Status akun</span><strong>{roleLabel}</strong></div><div><span>Kelas</span><strong>{isSuper?"Semua kelas":classInfo?.class_name||"XI TKJ 1"}</strong></div><div><span>Metode masuk</span><strong>Google</strong></div></div></section>}
     {tab==="admin"&&canAdmin&&<AdminPanel/>}
 
