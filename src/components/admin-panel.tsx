@@ -23,16 +23,27 @@ export default function AdminPanel() {
 
   async function load() {
     setLoading(true);
-    const [{data:c},{data:m},{data:s}] = await Promise.all([
-      supabase.from("classes").select("id,class_name").order("class_name"),
+    const [{data:c,error:classError},{data:m,error:memberError},{data:s,error:sessionError}] = await Promise.all([
+      supabase.from("classes").select("id,class_name").eq("is_active",true).order("class_name"),
       supabase.from("class_members").select("id,class_id,user_id,role,membership_status").order("joined_at",{ascending:false}),
       supabase.from("attendance_sessions").select("id,title,starts_at,ends_at,status,class_id").order("created_at",{ascending:false}).limit(50)
     ]);
+    if (classError) {
+      setNotice("Gagal memuat daftar kelas: " + classError.message + ". Periksa GRANT dan RLS tabel classes.");
+      setClasses([]);
+    } else {
+      setClasses(c||[]);
+      if (!classId && c?.[0]) setClassId(c[0].id);
+      if (!(c||[]).length) setNotice("Belum ada kelas aktif. Tambahkan kelas dari pengelolaan kelas Super Admin.");
+    }
+    if (memberError) setNotice("Gagal memuat anggota: "+memberError.message);
+    if (sessionError) setNotice("Gagal memuat sesi: "+sessionError.message);
     const userIds=[...new Set((m||[]).map(x=>x.user_id))];
-    const {data:profiles}=userIds.length ? await supabase.from("profiles").select("id,full_name,email").in("id",userIds) : {data:[]};
+    const {data:profiles,error:profileError}=userIds.length ? await supabase.from("profiles").select("id,full_name,email").in("id",userIds) : {data:[],error:null};
+    if(profileError) setNotice("Gagal memuat profil anggota: "+profileError.message);
     const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
-    setClasses(c||[]); setMembers((m||[]).map(x=>({...x,profile:profileMap.get(x.user_id)})) as Member[]); setSessions(s||[]);
-    if (!classId && c?.[0]) setClassId(c[0].id);
+    setMembers((m||[]).map(x=>({...x,profile:profileMap.get(x.user_id)})) as Member[]);
+    setSessions(s||[]);
     setLoading(false);
   }
   useEffect(()=>{ void load(); },[]);
@@ -75,7 +86,7 @@ export default function AdminPanel() {
     <section className="glass content-card">
       <div className="admin-heading"><div className="icon-tile"><ShieldCheck/></div><div><h2>Panel Administrasi</h2><p className="muted">Kelola kelas, verifikasi anggota, dan sesi absensi.</p></div></div>
       <label className="field-label">Kelas</label>
-      <select className="glass-input" value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.class_name}</option>)}</select>
+      <select className="glass-input" value={classId} onChange={e=>setClassId(e.target.value)} disabled={!classes.length}><option value="">{classes.length ? "Pilih kelas..." : "Belum ada kelas aktif"}</option>{classes.map(c=><option key={c.id} value={c.id}>{c.class_name}</option>)}</select>
       <div className="admin-form-grid">
         <label><span className="field-label">Nama sesi</span><input className="glass-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={100}/></label>
         <label><span className="field-label">Durasi (maks. 180 menit)</span><select className="glass-input" value={duration} onChange={e=>setDuration(Number(e.target.value))}><option value={15}>15 menit</option><option value={30}>30 menit</option><option value={60}>1 jam</option><option value={90}>1,5 jam</option><option value={120}>2 jam</option><option value={180}>3 jam</option></select></label>
