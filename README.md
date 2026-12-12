@@ -6,7 +6,6 @@ Starter project Next.js + Supabase untuk tahap awal aplikasi absensi XI TKJ 1.
 - Login Google melalui Supabase OAuth.
 - Supabase SSR dengan cookie session dan token refresh melalui `proxy.ts` (Next.js 16).
 - Verifikasi JWT di server menggunakan `auth.getClaims()`.
-- Dashboard awal dengan tema dark premium liquid glass.
 - Fondasi database PostgreSQL dan RLS.
 - Pendaftaran kelas siswa berstatus `pending`.
 - Role global `super_admin` dan role kelas `class_admin` / `student`.
